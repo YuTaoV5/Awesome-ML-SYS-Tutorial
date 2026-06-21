@@ -1,0 +1,62 @@
+@startuml nccl-comm-primitives
+' NCCL 集合通信原语全景
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title NCCL 集合通信原语 - 4 个 GPU 的视角
+
+' 顶部: 4 个 GPU
+rectangle "GPU 0\n[0, 1, 2, 3]" as G0 #FFE4B5
+rectangle "GPU 1\n[10, 20, 30, 40]" as G1 #FFE4B5
+rectangle "GPU 2\n[100, 200, 300, 400]" as G2 #FFE4B5
+rectangle "GPU 3\n[1000, 2000, 3000, 4000]" as G3 #FFE4B5
+
+' AllReduce
+rectangle "**AllReduce(SUM)**\n所有 GPU 收到相同求和结果\n= [1111, 2221, 3331, 4441]" as AR #LightGreen
+
+' Broadcast
+rectangle "**Broadcast(src=0)**\n从 GPU0 向所有 GPU 复制\n结果: 全部 = [0,1,2,3]" as BC #LightBlue
+
+' AllGather
+rectangle "**AllGather**\n每 GPU 拿到完整拼接\n= [0,1,2,3, 10,20,30,40, ...]" as AG #LightYellow
+
+' ReduceScatter
+rectangle "**ReduceScatter**\n求和并分片:\nGPU0=[1111] GPU1=[2221] GPU2=[3331] GPU3=[4441]" as RS #LightCyan
+
+' AllToAll
+rectangle "**AllToAll**\n每个 GPU 把数据切片分给所有 GPU\nGPU0 收: [0, 10, 100, 1000]" as AT #Lavender
+
+G0 -down-> AR
+G1 -down-> AR
+G2 -down-> AR
+G3 -down-> AR
+G0 -down-> BC
+G1 -down-> BC
+G2 -down-> BC
+G3 -down-> BC
+G0 -down-> AG
+G1 -down-> AG
+G2 -down-> AG
+G3 -down-> AG
+G0 -down-> RS
+G1 -down-> RS
+G2 -down-> RS
+G3 -down-> RS
+G0 -down-> AT
+G1 -down-> AT
+G2 -down-> AT
+G3 -down-> AT
+
+legend right
+  | 操作 | 用法 |
+  |---|---|
+  | AllReduce | 梯度同步 (DP) |
+  | Broadcast | 权重广播 (TP) |
+  | AllGather | 收集完整参数 (FSDP) |
+  | ReduceScatter | 分片同步梯度 (FSDP) |
+  | AllToAll | MoE 路由 (EP) |
+endlegend
+@enduml

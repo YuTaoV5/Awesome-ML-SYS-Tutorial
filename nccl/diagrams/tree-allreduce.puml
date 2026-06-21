@@ -1,0 +1,57 @@
+@startuml tree-allreduce
+' Tree AllReduce - 8 GPU, 两棵互补的二叉树
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title Tree AllReduce - 8 GPU (Double Binary Tree)\n延迟 O(log N) = O(log 8) = 3 步
+
+' 树 1: 聚合树 (Reduce) - 8 个叶子向 root 收敛
+rectangle "**Tree 1: 聚合 (Reduce)**" #LightYellow {
+  rectangle "Root\n(0)" as T1R #Gold
+  rectangle "Level 1\n(1, 2)" as T1L1
+  rectangle "Level 2\n(3,4) (5,6)" as T1L2
+  rectangle "Leaves\nGPU 0-7" as T1L3 #FFE4B5
+
+  T1R -down-> T1L1
+  T1L1 -down-> T1L2
+  T1L2 -down-> T1L3
+}
+
+' 树 2: 广播树 (Broadcast) - root 向所有叶子发
+rectangle "**Tree 2: 广播 (Broadcast)**" #LightCyan {
+  rectangle "Root\n(0)" as T2R #Gold
+  rectangle "Level 1\n(1, 2)" as T2L1
+  rectangle "Level 2\n(3,4) (5,6)" as T2L2
+  rectangle "Leaves\nGPU 0-7" as T2L3 #FFE4B5
+
+  T2R -down-> T2L1
+  T2L1 -down-> T2L2
+  T2L2 -down-> T2L3
+}
+
+' 互补结构注释
+note as N1
+  **互补结构 (NCCL 2.4+):**
+  • Tree 1 中是内部节点的 GPU
+    在 Tree 2 中是叶子节点
+  • 树 1 负责数据前半部分
+  • 树 2 负责数据后半部分
+  • 两棵树并行工作, 负载均衡
+end note
+
+note as N2
+  **性能对比 (24756 GPU 集群):**
+  ┌──────────────┬───────────┐
+  │ 算法         │ 延迟      │
+  ├──────────────┼───────────┤
+  │ Ring         │ ~180 ms   │
+  │ Tree         │ ~1 ms     │
+  │ Double Tree  │ <1 ms     │
+  └──────────────┴───────────┘
+end note
+
+T1R -[hidden]right- T2R
+@enduml

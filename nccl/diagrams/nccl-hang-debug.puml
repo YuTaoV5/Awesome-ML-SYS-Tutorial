@@ -1,0 +1,56 @@
+@startuml nccl-hang-debug
+' NCCL Hang 调试流程
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title NCCL Hang 调试流程 (OpenRLHF + DeepSpeed 实战)
+
+start
+
+' 现象
+rectangle "**现象**\n训练 1-2 天后\nbackward 进行到 91%\nNCCL hang 死\n陷入 deadlock" as PHENO #FFB6C1
+
+' 排查分支
+if (是否每次都\n在同一 step?) then (是)
+  :检查该 step 的\ncollective 调用;
+  if (是否所有 rank 都\n调用同一 op?) then (否)
+    #pink:**Rank 不匹配\n(deadlock 经典原因)**
+    stop
+  else (是)
+  endif
+else (否)
+  :记录 hang 时间\n和 stack trace;
+endif
+
+' 主排查流程
+rectangle "**1. 设置环境变量**\nNCCL_DEBUG=INFO\nNCCL_DEBUG_SUBSYS=ALL\nTORCH_DISTRIBUTED_DEBUG=DETAIL" as E1 #LightYellow
+
+rectangle "**2. 打开 cuda.synchronize()**\n确认是 GPU 真卡住\n不是 CPU race ahead" as E2 #LightYellow
+
+rectangle "**3. 用 barrier 隔离**\n在 hang step 前后\n插 dist.barrier()\n(device_ids=...)" as E3 #LightYellow
+
+rectangle "**4. 检查 process group**\nbackend = nccl ✓\ninit_method ✓\nworld_size 一致 ✓" as E4 #LightYellow
+
+rectangle "**5. 排查等价改动**\nvllm→sglang 后是否\n完全等价的 mapping?\n(token ids, sampling params,\n参数映射)" as E5 #LightYellow
+
+PHENO -down-> E1
+E1 -down-> E2
+E2 -down-> E3
+E3 -down-> E4
+E4 -down-> E5
+
+note right of E5
+  **OpenRLHF 实战经验 (仓库作者):**
+  • 加详细 print log
+  • 测试 main branch 是否复现
+  • 测试不同 backend
+  • 检查 vllm/sglang 参数映射
+  • 跨机器测试排除环境问题
+  • 检查 token 矩阵大小差异
+end note
+
+stop
+@enduml

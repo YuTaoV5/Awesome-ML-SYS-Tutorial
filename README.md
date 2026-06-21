@@ -148,6 +148,7 @@ Coming back to the topic, this series of podcasts started in August 2024, when I
 - [PyTorch Distributed](./torch/torch-distributed/readme.md): Communication practice with `torch.distributed`, details on GIL and `all_reduce`. This part is also available on [Zhihu: PyTorch Communication Practice](https://zhuanlan.zhihu.com/p/5853094319).
 - [[Original][In-Depth][PyTorch] DDP Series Part 1: Introductory Tutorial](https://zhuanlan.zhihu.com/p/178402798): Although I didn't fully grasp the DDP content, I used this to learn about GIL and ring all reduce. This step is recorded in the [Postscript of torch-distributed](./torch/torch-distributed/readme.md#gil).
 - [Detailed Explanation of nvidia-smi Command and Some Advanced Tips](https://www.yourmetaverse.cn/deep_learning/199/): Mainly about network topology; my local results are recorded in the [NCCL section](./torch/nccl/readme.md#nvlink-查询).
+- [NCCL Learning Path: From Ring AllReduce to sglang-omni Relay](./nccl/README.md): A four-layer tutorial covering NCCL primitives (Ring/Tree), `torch.distributed` collectives, MoE expert-parallel All-to-All, the `NcclRelay` internals in sglang-omni, RL weight-sync paths, and NCCL hang diagnostics. Includes 5 runnable Python demos (torch-free, stdlib only) and 7 PlantUML diagrams.
 
 ### Quantization
 

@@ -161,6 +161,7 @@ $$
 - [PyTorch Distributed](./torch/torch-distributed/readme.md)：`torch.distributed` 的通讯实践， GIL 和 `all_reduce` 的细节。这一部分同样刊载在 [知乎：PyTorch 通讯实践](https://zhuanlan.zhihu.com/p/5853094319)。
 - [[原创][深度][PyTorch] DDP系列第一篇：入门教程](https://zhuanlan.zhihu.com/p/178402798)：虽然我没学明白 DDP 的内容，我只是借此学习了下 GIL 和 ring all reduce，这一步刊载于 [torch-distributed 的后记](./torch/torch-distributed/readme.md#gil)。
 - [nvidia-smi命令详解和一些高阶技巧介绍](https://www.yourmetaverse.cn/deep_learning/199/)：主要是一些网络拓扑，在我本机的结果记录在 [nccl 部分](./torch/nccl/readme.md#nvlink-查询)。
+- [NCCL 学习路径：从 Ring AllReduce 到 sglang-omni Relay](./nccl/README.md)：四层教程，覆盖 NCCL 原语（Ring/Tree）、`torch.distributed` 集合通信、MoE 专家并行 All-to-All、sglang-omni 中 `NcclRelay` 内部实现、RL 训练→推理权重同步路径以及 NCCL hang 排查。包含 5 个可运行 Python demo（纯标准库、无需 torch/GPU）和 7 张 PlantUML 图。
 
 ### Quantization
 

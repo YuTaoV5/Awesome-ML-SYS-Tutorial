@@ -1,0 +1,61 @@
+@startuml weight-sync-paths
+' SGLang 训练→推理 权重同步: 4 条路径对比
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title SGLang 训练 → 推理 权重同步 4 条路径
+
+' 训练端
+rectangle "**训练端**\n(Train Engine)" as TRAIN #FFE4B5
+
+' 4 条路径
+rectangle "**路径 1: Disk**\nupdate_weights_from_disk\n慢, 用于 checkpointing" as P1 #LightGray
+
+rectangle "**路径 2: CUDA IPC**\nupdate_weights_from_tensor\n同节点, 零拷贝\n共享内存 + handle" as P2 #LightGreen
+
+rectangle "**路径 3: NCCL broadcast**\nupdate_weights_from_distributed\n**底层走 RDMA**\n需要建 process group\ncollective 同步" as P3 #Lavender
+
+rectangle "**路径 4: Mooncake RDMA**\ntransfer_sync(session, ...)\n**绕过 NCCL collective**\n点对点直写 GPU 显存\n生命周期解耦" as P4 #Gold
+
+' 推理端
+rectangle "**SGLang 推理端**" as SGL #FFE4B5
+
+TRAIN -down-> P1
+TRAIN -down-> P2
+TRAIN -down-> P3
+TRAIN -down-> P4
+
+P1 -down-> SGL
+P2 -down-> SGL
+P3 -down-> SGL
+P4 -down-> SGL
+
+note right of P3
+  **NCCL broadcast 的痛点:**
+  • 需建临时 process group
+  • 所有 rank 必须就绪 (barrier)
+  • 带宽浪费 3/4 (broadcast 完整
+    参数, 每个 rank 自己 shard)
+  • 训练/推理进程生命周期紧耦合
+end note
+
+note right of P4
+  **Mooncake RDMA 的优势:**
+  • 无 process group
+  • 点对点, 无 barrier
+  • Partial tensor (按 TP/EP 分好片)
+  • scale inference 不影响 training
+end note
+
+legend bottom
+  | 维度 | NCCL (路径3) | Mooncake RDMA (路径4) |
+  |---|---|---|
+  | CPU 开销 | 低 | 接近零 |
+  | 集合语义 | 内建 | 仅 P2P |
+  | 弹性伸缩 | 困难 | 天然支持 |
+  | 复杂度 | 中等 | 高 (需 MR 注册) |
+endlegend
+@enduml

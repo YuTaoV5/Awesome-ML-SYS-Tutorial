@@ -1,0 +1,49 @@
+@startuml ring-allreduce
+' Ring AllReduce - 4 GPU, 数据分成 4 个 chunk A0/A1/A2/A3
+' Ring 共 2(N-1) = 6 步：前 N-1 步 reduce-scatter，后 N-1 步 all-gather
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title Ring AllReduce - 4 GPU, 数据切成 4 个 chunk\n(N-1)+(N-1) = 6 步, 每步每个 GPU 同时收发 1 个 chunk)
+
+' 第一阶段: Reduce-Scatter (N-1=3 步)
+rectangle "Reduce-Scatter 阶段 (N-1=3 步)" #LightBlue {
+  rectangle "**Step 1**\nGPU0→GPU1: A0\nGPU1→GPU0: A3\nGPU2→GPU3: A2\nGPU3→GPU2: A1" as rs1
+  rectangle "**Step 2**\nGPU0→GPU1: A0\nGPU1→GPU2: ΣA0+A3\nGPU2→GPU3: ΣA1+A2\nGPU3→GPU0: (空)" as rs2
+  rectangle "**Step 3**\n每卡持有\n[最终归约结果的一个分片]" as rs3
+  rs1 -down-> rs2
+  rs2 -down-> rs3
+}
+
+' 第二阶段: AllGather (N-1=3 步)
+rectangle "AllGather 阶段 (N-1=3 步)" #LightGreen {
+  rectangle "**Step 4**\nGPU0→GPU1: chunk0\nGPU1→GPU0: chunk1\nGPU2→GPU3: chunk2\nGPU3→GPU2: chunk3" as ag1
+  rectangle "**Step 5**\n沿环传递各自分片" as ag2
+  rectangle "**Step 6**\n所有 GPU 持有完整求和结果" as ag3
+  ag1 -down-> ag2
+  ag2 -down-> ag3
+}
+
+' 顶部 GPU 拓扑
+rectangle "GPU 0" as G0 #FFE4B5
+rectangle "GPU 1" as G1 #FFE4B5
+rectangle "GPU 2" as G2 #FFE4B5
+rectangle "GPU 3" as G3 #FFE4B5
+
+G0 -right-> G1 : NVLink\n邻居
+G1 -right-> G2
+G2 -right-> G3
+G3 -left-> G0 : 环回
+
+rs3 -down-> ag1
+
+note bottom of ag3
+  • 单步通信量 = N×S / N = S (单卡传整份数据的一小部分)
+  • 总通信量 = 2(N-1)/N × S ≈ 2S
+  • 优点: 带宽利用率高, 负载均衡
+  • 缺点: 延迟与 N 线性相关
+end note
+@enduml

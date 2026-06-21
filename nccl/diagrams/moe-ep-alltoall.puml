@@ -1,0 +1,54 @@
+@startuml moe-ep-alltoall
+' MoE Expert Parallelism: 两次 All-to-All
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title MoE Expert Parallelism - 两次 All-to-All\n(以 4 个 expert 分布在 4 个 rank 为例)
+
+' 输入: 4 个 token, 每个 token 路由到不同 expert
+rectangle "**输入 (4 个 token)**\nToken0 → Expert2\nToken1 → Expert0\nToken2 → Expert3\nToken3 → Expert1" as INPUT #FFE4B5
+
+' 步骤 1: Dispatch All-to-All
+rectangle "**Step 1: Dispatch (All-to-All)**\n每个 rank 按路由索引\n把 token 发到对应 expert rank" as DISPATCH #LightYellow
+
+' 中间状态: 每个 rank 持有要发给本地 expert 的 token
+rectangle "**中间状态**\nRank0: [Token1]   → 给 Expert0\nRank1: [Token3]   → 给 Expert1\nRank2: [Token0]   → 给 Expert2\nRank3: [Token2]   → 给 Expert3" as MID #LightGreen
+
+' 步骤 2: Expert Compute
+rectangle "**Step 2: Expert Compute**\n每个 rank 上的 expert\n独立做 FFN 计算\n无需通信" as COMPUTE #LightCyan
+
+' 步骤 3: Combine All-to-All
+rectangle "**Step 3: Combine (All-to-All)**\n把 expert 输出回传\n给原 token 所属 rank" as COMBINE #Lavender
+
+' 输出
+rectangle "**输出 (4 个 token)**\n每个 rank 重新拿到\n属于自己的 token 输出" as OUTPUT #FFE4B5
+
+INPUT -down-> DISPATCH
+DISPATCH -down-> MID
+MID -down-> COMPUTE
+COMPUTE -down-> COMBINE
+COMBINE -down-> OUTPUT
+
+note right of COMPUTE
+  **负载不均问题:**
+  如果多个 token 都路由到
+  Expert2 (Hotspot Expert),
+  Rank2 计算慢, 拖累整集群
+  
+  → 解决方案: EPLB
+  (Expert Parallel Load Balancing)
+  通过专家冗余副本平衡
+end note
+
+note bottom of COMBINE
+  **通讯量分析:**
+  • TP (Ring AllReduce): ≈ 2S (与 k 无关)
+  • EP (All-to-All): ≈ 2kS/N
+  • 当 k≪N 时 EP 远小于 TP
+  • 但 EP 跨节点走 RDMA, 带宽
+    比 NVLink 差一个数量级
+end note
+@enduml

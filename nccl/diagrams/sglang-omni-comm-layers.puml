@@ -1,0 +1,59 @@
+@startuml sglang-omni-comm-layers
+' SGLang Omni 多 stage 通信分层
+
+skinparam rectangle {
+  RoundCorner 15
+}
+skinparam defaultTextAlignment center
+
+title SGLang Omni 多 Stage 通信分层\n(ZMQ 控制面 + Relay 数据面)
+
+' Stage 行
+rectangle "**Thinker Stage**\n(LLM 主推理)" as T #FFE4B5
+rectangle "**Talker Stage**\n(AR codec 生成)" as TK #FFE4B5
+rectangle "**Code2Wav Stage**\n(音频解码)" as C2W #FFE4B5
+rectangle "**Encoder Stage**\n(视觉/音频预处理)" as E #FFE4B5
+
+' Relay 抽象层
+rectangle "**Relay 数据面**\n(传 tensor 等大块数据)" as RELAY #LightYellow
+
+' Relay 4 个后端
+rectangle "SHM\n(同机零拷贝)" as SHM #LightGreen
+rectangle "CUDA IPC\n(同进程零拷贝)" as IPC #LightGreen
+rectangle "**NCCL**\n(跨节点集合通信)" as NCCL #Lavender
+rectangle "Mooncake\n(RDMA 直驱)" as MC #Lavender
+rectangle "Nixl\n(统一传输层)" as NIXL #LightCyan
+
+' ZMQ 控制面
+rectangle "**ZMQ 控制面**\n(传通知/路由消息)\n- 新请求\n- chunk 已写入\n- abort" as ZMQ #LightCyan
+
+' 连接
+T -down-> RELAY
+TK -down-> RELAY
+C2W -down-> RELAY
+E -down-> RELAY
+
+RELAY -down-> SHM
+RELAY -down-> IPC
+RELAY -down-> NCCL
+RELAY -down-> MC
+RELAY -down-> NIXL
+
+T -up-> ZMQ
+TK -up-> ZMQ
+C2W -up-> ZMQ
+E -up-> ZMQ
+
+note bottom of NCCL
+  **NCCL 在 SGLang Omni 的角色:**
+  仅用于跨节点 stage 间传 tensor
+  同机优先 SHM/CUDA IPC (零拷贝)
+end note
+
+note right of ZMQ
+  **ZMQ vs Relay 边界:**
+  ZMQ = 控制流 (几十字节, 微秒级)
+  Relay = 数据流 (GB 级 tensor)
+  两者职责清晰, 不可互换
+end note
+@enduml
